@@ -1,0 +1,35 @@
+name: Build E290-Gotchi
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PlatformIO and esptool
+        run: pip install platformio esptool==4.8.1
+
+      - name: Compile E290-Gotchi
+        run: pio run -e vision-master-e290
+
+      - name: Merge into single flashable binary
+        run: |
+          esptool.py --chip esp32s3 merge_bin \
+            -o E290-Gotchi-merged.bin \
+            --flash_mode dio --flash_size 8MB \
+            0x0 .pio/build/vision-master-e290/bootloader.bin \
+            0x8000 .pio/build/vision-master-e290/partitions.bin \
+            0x10000 .pio/build/vision-master-e290/firmware.bin
+
+      - name: Upload merged firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: e290-gotchi-firmware
+          path: E290-Gotchi-merged.bin
